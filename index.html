@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060913" />
+  <title>Shashka Online — iOS 27 Liquid Glass</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-base: #060913;
+      --glass-border: rgba(255, 255, 255, 0.18);
+      --glass-highlight: rgba(255, 255, 255, 0.42);
+      --text-primary: #f8fafc;
+      --text-secondary: rgba(226, 232, 240, 0.72);
+      --accent-green: #00ff88;
+      --accent-blue: #38bdf8;
+      --accent-purple: #a78bfa;
+      --accent-gold: #fbbf24;
+      --orb-1: #2563eb;
+      --orb-2: #059669;
+      --orb-3: #7c3aed;
+      --orb-4: #0891b2;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.theme-ocean {
+      --orb-1: #0284c7;
+      --orb-2: #0d9488;
+      --orb-3: #1d4ed8;
+      --orb-4: #06b6d4;
+    }
+
+    body.theme-cosmos {
+      --orb-1: #9333ea;
+      --orb-2: #db2777;
+      --orb-3: #4f46e5;
+      --orb-4: #00ff88;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 90Hz GPU-Accelerated Liquid Ambient Orbs */
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, #0f172a 0%, #050811 100%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(66px);
+      opacity: 0.65;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .orb-1 {
+      width: 315px;
+      height: 315px;
+      background: var(--orb-1);
+      top: -65px;
+      left: -55px;
+    }
+
+    .orb-2 {
+      width: 295px;
+      height: 295px;
+      background: var(--orb-2);
+      top: 32%;
+      right: -75px;
+    }
+
+    .orb-3 {
+      width: 335px;
+      height: 335px;
+      background: var(--orb-3);
+      bottom: 2%;
+      left: -65px;
+    }
+
+    .orb-4 {
+      width: 230px;
+      height: 230px;
+      background: var(--orb-4);
+      top: 56%;
+      left: 36%;
+      opacity: 0.48;
+    }
+
+    /* iOS 27 Transparent Liquid Glass Material */
+    .liquid-glass {
+      position: relative;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.13) 0%,
+        rgba(255, 255, 255, 0.04) 50%,
+        rgba(255, 255, 255, 0.09) 100%
+      );
+      backdrop-filter: blur(28px) saturate(215%);
+      -webkit-backdrop-filter: blur(28px) saturate(215%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 1px var(--glass-highlight),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.07),
+        0 14px 36px rgba(0, 0, 0, 0.38);
+      transition: transform 0.2s var(--spring), background 0.2s ease, border-color 0.2s ease;
+      will-change: transform;
+    }
+
+    .liquid-glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.38),
+        rgba(255, 255, 255, 0.02) 45%,
+        rgba(255, 255, 255, 0.16)
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .pressable {
+      cursor: pointer;
+    }
+
+    .pressable:active {
+      transform: scale(0.975) translate3d(0, 0, 0);
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    /* App Container */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 460px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 10px) 14px env(safe-area-inset-bottom, 12px);
+    }
+
+    /* Top Header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 2px 10px;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ping-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-green);
+      background: rgba(0, 255, 136, 0.09);
+      border: 1px solid rgba(0, 255, 136, 0.25);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .ping-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    /* Views Scroll Area */
+    .views-container {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-bottom: 94px;
+      scrollbar-width: none;
+    }
+
+    .views-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    .view-section {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      animation: fadeSlide 0.26s var(--spring);
+    }
+
+    .view-section.active {
+      display: flex;
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    /* Profile Card */
+    .profile-card {
+      border-radius: 26px;
+      padding: 16px;
+    }
+
+    .profile-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .avatar-ring {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      padding: 2.5px;
+      background: conic-gradient(from 45deg, #38bdf8, #00ff88, #a78bfa, #38bdf8);
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+    }
+
+    .avatar-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #38bdf8, #1e3a8a 60%, #090d16 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      overflow: hidden;
+    }
+
+    .avatar-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .profile-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .profile-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .profile-name {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hz-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+
+    .stats-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .league-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      margin-bottom: 8px;
+    }
+
+    .league-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      color: #fcd34d;
+    }
+
+    .league-next {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-secondary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 80%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24, #00ff88);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.5);
+      transition: width 0.35s var(--spring);
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    /* Menu Action Cards */
+    .hero-card {
+      border-radius: 26px;
+      padding: 18px 16px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      background: linear-gradient(
+        135deg,
+        rgba(99, 102, 241, 0.26) 0%,
+        rgba(56, 189, 248, 0.14) 55%,
+        rgba(255, 255, 255, 0.06) 100%
+      );
+    }
+
+    .menu-card {
+      border-radius: 24px;
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .icon-box {
+      width: 50px;
+      height: 50px;
+      border-radius: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.38);
+      flex-shrink: 0;
+    }
+
+    .hero-card .icon-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 19px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .card-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .online-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--accent-green);
+      margin-bottom: 3px;
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      margin-bottom: 2px;
+    }
+
+    .hero-card .card-title {
+      font-size: 20px;
+    }
+
+    .card-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .chevron {
+      color: rgba(255, 255, 255, 0.45);
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    /* iOS Liquid Toggle Switch */
+    .ios-switch {
+      width: 52px;
+      height: 31px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 2px;
+      position: relative;
+      transition: background 0.25s var(--spring), border-color 0.25s ease;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .ios-switch.on {
+      background: rgba(0, 255, 136, 0.35);
+      border-color: rgba(0, 255, 136, 0.7);
+      box-shadow: 0 0 18px rgba(0, 255, 136, 0.35);
+    }
+
+    .ios-knob {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s var(--spring);
+      transform: translate3d(0, 0, 0);
+    }
+
+    .ios-switch.on .ios-knob {
+      transform: translate3d(21px, 0, 0);
+    }
+
+    /* Background Theme Switcher */
+    .bg-switcher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 22px;
+      padding: 12px 15px;
+    }
+
+    .bg-dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .bg-dot-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .bg-dot-btn.active {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.48);
+    }
+
+    /* Floating Bottom Dock */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom, 12px));
+      transform: translate3d(-50%, 0, 0);
+      width: calc(100% - 28px);
+      max-width: 432px;
+      height: 68px;
+      border-radius: 28px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(32px) saturate(225%);
+      -webkit-backdrop-filter: blur(32px) saturate(225%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.38), 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-radius: 22px;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.22s var(--spring);
+    }
+
+    .nav-tab.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.38);
+    }
+
+    .nav-tab svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    /* Checkers Arena */
+    .game-arena {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .game-arena.active {
+      display: flex;
+    }
+
+    .player-strip {
+      border-radius: 20px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .player-strip.turn-active {
+      border-color: rgba(0, 255, 136, 0.58);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 0 22px rgba(0, 255, 136, 0.22);
+    }
+
+    .board-wrapper {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 24px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Board Skins */
+    .skin-glass .cell.light { background: rgba(255, 255, 255, 0.14); }
+    .skin-glass .cell.dark { background: rgba(15, 23, 42, 0.62); }
+
+    .skin-neon .cell.light { background: rgba(0, 255, 136, 0.13); }
+    .skin-neon .cell.dark { background: rgba(4, 24, 18, 0.78); }
+
+    .skin-gold .cell.light { background: rgba(251, 191, 36, 0.18); }
+    .skin-gold .cell.dark { background: rgba(38, 24, 10, 0.78); }
+
+    .cell.valid-target::after {
+      content: "";
+      width: 34%;
+      height: 34%;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 14px var(--accent-green);
+      animation: pulseDot 0.9s infinite alternate;
+    }
+
+    .cell.capture-target::after {
+      content: "";
+      width: 72%;
+      height: 72%;
+      border-radius: 50%;
+      border: 2.5px dashed #fb7185;
+      background: rgba(244, 63, 94, 0.24);
+    }
+
+    @keyframes pulseDot {
+      from { transform: scale(0.86); opacity: 0.72; }
+      to { transform: scale(1.16); opacity: 1; }
+    }
+
+    .piece {
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s var(--spring), box-shadow 0.18s ease;
+      will-change: transform;
+      position: relative;
+    }
+
+    .piece.white {
+      background: radial-gradient(circle at 32% 28%, #ffffff, #cbd5e1 68%, #64748b 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45), inset 0 2px 3px #fff;
+      color: #0f172a;
+    }
+
+    .piece.black {
+      background: radial-gradient(circle at 32% 28%, #475569, #1e293b 65%, #020617 100%);
+      border: 1.5px solid rgba(148, 163, 184, 0.55);
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(255, 255, 255, 0.25);
+      color: #fbbf24;
+    }
+
+    .skin-neon .piece.white {
+      background: radial-gradient(circle at 32% 28%, #ccfbf1, #00ff88 70%, #047857 100%);
+      box-shadow: 0 0 14px rgba(0, 255, 136, 0.6);
+    }
+
+    .skin-gold .piece.white {
+      background: radial-gradient(circle at 32% 28%, #fef3c7, #fbbf24 70%, #b45309 100%);
+    }
+
+    .piece.selected {
+      transform: scale(1.14) translate3d(0, -3px, 0);
+      box-shadow: 0 0 0 3px var(--accent-green), 0 10px 20px rgba(0, 255, 136, 0.48);
+    }
+
+    .piece.king::before {
+      content: "♛";
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .game-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      height: 42px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* Sub-pages (TOP, Skin, Balans) */
+    .section-header {
+      font-size: 20px;
+      font-weight: 800;
+      padding: 4px 2px;
+    }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 15px;
+      border-radius: 20px;
+    }
+
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rank-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .skin-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .skin-card {
+      padding: 15px;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Modal Overlay */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(3, 7, 18, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 380px;
+      border-radius: 28px;
+      padding: 22px;
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .modal-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .primary-btn {
+      height: 46px;
+      border-radius: 16px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      color: #04130b;
+      background: linear-gradient(135deg, #00ff88, #38bdf8);
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      height: 44px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .radar-ring {
+      width: 74px;
+      height: 74px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      border: 2px solid var(--accent-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 0 28px rgba(0, 255, 136, 0.45);
+      animation: pulseDot 0.9s infinite alternate;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 90Hz Dynamic Liquid Ambient Background -->
+  <div class="ambient-canvas">
+    <div class="orb orb-1" id="orb1"></div>
+    <div class="orb orb-2" id="orb2"></div>
+    <div class="orb orb-3" id="orb3"></div>
+    <div class="orb orb-4" id="orb4"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <button class="pill-btn liquid-glass pressable" id="topBackBtn" onclick="handleTopBack()">
+        <span>✕</span>
+        <span id="topBackLabel">Close</span>
+      </button>
+
+      <div class="top-actions">
+        <div class="ping-badge">
+          <span class="ping-dot"></span>
+          <span id="pingValue">31 ms</span>
+        </div>
+        <button class="pill-btn liquid-glass pressable" onclick="toggleSound()" id="soundBtn" title="Ovoz">🔊</button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="views-container" id="mainViews">
+
+      <!-- TAB 1: GAME -->
+      <section class="view-section active" id="view-game">
+        <!-- Profile Card -->
+        <div class="profile-card liquid-glass">
+          <div class="profile-top">
+            <div class="avatar-ring">
+              <div class="avatar-inner" id="avatarContainer">🌍</div>
+            </div>
+            <div class="profile-info">
+              <div class="profile-name-row">
+                <span class="profile-name" id="playerName">Muhriddin</span>
+                <span class="hz-tag">90 Hz</span>
+              </div>
+              <div class="stats-pills">
+                <div class="stat-chip">🏆 <span id="ratingVal">1112</span></div>
+                <div class="stat-chip">⭐ <span id="balanceVal">0</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="league-row">
+            <div class="league-badge">🛡️ <span id="currentLeague">Bronze I</span></div>
+            <div class="league-next">⚔️ <span id="nextLeague">Silver III</span></div>
+          </div>
+
+          <div class="progress-track">
+            <div class="progress-fill" id="xpBar" style="width: 80%"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="xpText">32/40</span>
+            <span>Keyingi</span>
+          </div>
+        </div>
+
+        <!-- Online Matchmaking -->
+        <div class="hero-card liquid-glass pressable" onclick="openOnlineMatch()">
+          <div class="icon-box">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+              <path d="M13 19l6-6"/>
+              <path d="M16 16l4 4"/>
+              <path d="M19 21l2-2"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <div class="online-tag">● ONLAYN</div>
+            <div class="card-title">Raqib topish</div>
+            <div class="card-sub">O'ynashni boshlash uchun bosing</div>
+          </div>
+          <div class="chevron">›</div>
+        </div>
+
+        <!-- Play with Friend -->
+        <div class="menu-card liquid-glass pressable" onclick="openFriendModal()">
+          <div class="icon-box">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <div class="card-title">Do'st bilan o'ynash</div>
+            <div class="card-sub">Havolani ulashing yoki 2 kishi</div>
+          </div>
+          <div class="chevron">›</div>
+        </div>
+
+        <!-- Practice with Engine -->
+        <div class="menu-card liquid-glass pressable" onclick="openPracticeModal()">
+          <div class="icon-box">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <div class="card-title">Mashq</div>
+            <div class="card-sub">Dvijok bilan o'ynash</div>
+          </div>
+          <div class="chevron">›</div>
+        </div>
+
+        <!-- Open to Play Toggle -->
+        <div class="menu-card liquid-glass" onclick="toggleOpenToPlay()">
+          <div class="icon-box">
+            <span style="width:12px;height:12px;border-radius:50%;background:#a78bfa;box-shadow:0 0 12px #a78bfa;"></span>
+          </div>
+          <div class="card-body">
+            <div class="card-title">O'yinga ochiqman</div>
+            <div class="card-sub" id="openStatusSub">Taklif olish uchun yoqing</div>
+          </div>
+          <div class="ios-switch" id="openSwitch">
+            <div class="ios-knob"></div>
+          </div>
+        </div>
+
+        <!-- Liquid Glass Background Light Switcher -->
+        <div class="bg-switcher liquid-glass">
+          <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Orqa fon nuri</span>
+          <div class="bg-dots">
+            <button class="bg-dot-btn active" data-theme="aurora" onclick="setBgTheme('aurora')">Aurora</button>
+            <button class="bg-dot-btn" data-theme="ocean" onclick="setBgTheme('ocean')">Okean</button>
+            <button class="bg-dot-btn" data-theme="cosmos" onclick="setBgTheme('cosmos')">Kosmos</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TOP LEADERBOARD -->
+      <section class="view-section" id="view-top">
+        <div class="section-header">🏆 TOP O'yinchilar</div>
+        <div id="leaderboardList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+
+      <!-- TAB 3: SKINS -->
+      <section class="view-section" id="view-skin">
+        <div class="section-header">🎨 Taxta va Tosh Skinlari</div>
+        <div class="skin-grid" id="skinList"></div>
+      </section>
+
+      <!-- TAB 4: BALANS -->
+      <section class="view-section" id="view-balans">
+        <div class="section-header">💳 Balans va Statistika</div>
+        <div class="profile-card liquid-glass" style="text-align:center;">
+          <div style="font-size:13px;color:var(--text-secondary);margin-bottom:4px;">Joriy balansingiz</div>
+          <div style="font-size:34px;font-weight:800;margin-bottom:14px;">⭐ <span id="balansBig">0</span></div>
+          <button class="primary-btn" style="width:100%;" id="claimBonusBtn" onclick="claimDailyBonus()">🎁 Kunlik +25 bonus olish</button>
+        </div>
+
+        <div class="rank-row liquid-glass">
+          <span>G'alabalar</span>
+          <strong style="color:var(--accent-green);" id="statWins">0</strong>
+        </div>
+        <div class="rank-row liquid-glass">
+          <span>Mag'lubiyatlar</span>
+          <strong style="color:#fb7185;" id="statLosses">0</strong>
+        </div>
+        <div class="rank-row liquid-glass">
+          <span>Joriy Liga</span>
+          <strong style="color:#fcd34d;" id="statLeague">Bronze I</strong>
+        </div>
+      </section>
+    </main>
+
+    <!-- Active Checkers Board View -->
+    <section class="game-arena" id="gameArena">
+      <div class="player-strip liquid-glass" id="topPlayerStrip">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">🤖</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;" id="oppNameLabel">Raqib</div>
+            <div style="font-size:11px;color:var(--text-secondary);" id="oppRatingLabel">Reyting: 1125</div>
+          </div>
+        </div>
+        <div class="stat-chip" id="blackCountChip">⚫ 12</div>
+      </div>
+
+      <div class="board-wrapper liquid-glass skin-glass" id="boardWrapper">
+        <div class="board-grid" id="boardGrid"></div>
+      </div>
+
+      <div class="player-strip liquid-glass turn-active" id="bottomPlayerStrip">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">🌍</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;" id="myGameName">Muhriddin</div>
+            <div style="font-size:11px;color:var(--accent-green);" id="turnIndicator">Sizning yurishingiz</div>
+          </div>
+        </div>
+        <div class="stat-chip" id="whiteCountChip">⚪ 12</div>
+      </div>
+
+      <div class="game-controls">
+        <button class="ctrl-btn liquid-glass pressable" onclick="restartCurrentMatch()">🔄 Qayta</button>
+        <button class="ctrl-btn liquid-glass pressable" onclick="hintMove()">💡 Yordam</button>
+        <button class="ctrl-btn liquid-glass pressable" style="color:#fb7185;" onclick="exitGame()">🏳️ Chiqish</button>
+      </div>
+    </section>
+
+    <!-- Floating Bottom Navigation -->
+    <nav class="bottom-dock" id="bottomDock">
+      <div class="nav-tab active" data-tab="game" onclick="switchTab('game')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>Game</span>
+      </div>
+      <div class="nav-tab" data-tab="top" onclick="switchTab('top')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+          <path d="M4 22h16"/>
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+        </svg>
+        <span>TOP</span>
+      </div>
+      <div class="nav-tab" data-tab="skin" onclick="switchTab('skin')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+          <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+          <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+          <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+        </svg>
+        <span>Skin</span>
+      </div>
+      <div class="nav-tab" data-tab="balans" onclick="switchTab('balans')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <rect x="2" y="5" width="20" height="14" rx="3"/>
+          <path d="M16 12h.01"/>
+        </svg>
+        <span>Balans</span>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Universal Glass Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModalOnBg(event)">
+    <div class="modal-box liquid-glass" id="modalContent"></div>
+  </div>
+
+  <script>
+    /* =========================================================
+       1. APP STATE & CONSTANTS
+       ========================================================= */
+    const LEAGUES = [
+      { name: "Bronze I", min: 0 },
+      { name: "Silver III", min: 1150 },
+      { name: "Silver II", min: 1250 },
+      { name: "Silver I", min: 1350 },
+      { name: "Gold III", min: 1500 },
+      { name: "Diamond", min: 1750 }
+    ];
+
+    const SKINS = [
+      { id: "glass", name: "iOS 27 Liquid Glass", desc: "Shaffof kristall taxta va oq toshlar", price: 0 },
+      { id: "neon", name: "Neon Emerald 90Hz", desc: "Yorqin yashil (#00FF88) futuristik uslub", price: 50 },
+      { id: "gold", name: "Royal Gold Edition", desc: "Oltin va qora premium turnir taxtasi", price: 100 }
+    ];
+
+    const DEFAULT_STATE = {
+      name: "Muhriddin",
+      photoUrl: "",
+      rating: 1112,
+      balance: 0,
+      xp: 32,
+      xpMax: 40,
+      wins: 14,
+      losses: 6,
+      openToPlay: false,
+      activeSkin: "glass",
+      ownedSkins: ["glass"],
+      bgTheme: "aurora",
+      sound: true,
+      lastBonusDate: ""
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("liquid_shashka_state_v5"));
+        return saved ? { ...DEFAULT_STATE, ...saved } : { ...DEFAULT_STATE };
+      } catch (e) {
+        return { ...DEFAULT_STATE };
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem("liquid_shashka_state_v5", JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    /* =========================================================
+       2. TELEGRAM MINI APP SDK INITIALIZATION
+       ========================================================= */
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+    function triggerHaptic(style = "light") {
+      try {
+        if (tg && tg.HapticFeedback) {
+          tg.HapticFeedback.impactOccurred(style);
+        }
+      } catch (e) {}
+    }
+
+    if (tg) {
+      tg.ready();
+      tg.expand();
+
+      try {
+        tg.setHeaderColor("#060913");
+        tg.setBackgroundColor("#060913");
+        if (typeof tg.disableVerticalSwipes === "function") {
+          tg.disableVerticalSwipes();
+        }
+      } catch (e) {}
+
+      const tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (tgUser) {
+        if (tgUser.first_name) {
+          appState.name = tgUser.last_name
+            ? `${tgUser.first_name} ${tgUser.last_name}`
+            : tgUser.first_name;
+        }
+        if (tgUser.photo_url) {
+          appState.photoUrl = tgUser.photo_url;
+        }
+        saveState();
+      }
+    }
+
+    /* =========================================================
+       3. 90Hz GPU ORB ANIMATOR (11.1ms Frame Pacing)
+       ========================================================= */
+    (function start90HzOrbs() {
+      const orbs = [
+        { el: document.getElementById("orb1"), rx: 42, ry: 34, speed: 0.00075, phase: 0 },
+        { el: document.getElementById("orb2"), rx: 38, ry: 46, speed: 0.00062, phase: 1.7 },
+        { el: document.getElementById("orb3"), rx: 48, ry: 32, speed: 0.00055, phase: 3.1 },
+        { el: document.getElementById("orb4"), rx: 35, ry: 35, speed: 0.00085, phase: 4.5 }
+      ];
+      const frameInterval = 1000 / 90;
+      let lastTime = 0;
+
+      function tick(now) {
+        if (now - lastTime >= frameInterval) {
+          lastTime = now;
+          for (let i = 0; i < orbs.length; i++) {
+            const o = orbs[i];
+            if (!o.el) continue;
+            const t = now * o.speed + o.phase;
+            const x = Math.sin(t) * o.rx;
+            const y = Math.cos(t * 0.85) * o.ry;
+            const scale = 1 + Math.sin(t * 0.7) * 0.08;
+            o.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+
+    /* Live Ping Updater */
+    setInterval(() => {
+      const ms = 26 + Math.floor(Math.random() * 11);
+      const pingEl = document.getElementById("pingValue");
+      if (pingEl) pingEl.textContent = ms + " ms";
+    }, 3200);
+
+    /* =========================================================
+       4. WEB AUDIO SYNTHESIZER
+       ========================================================= */
+    let audioCtx = null;
+    function playTone(freq = 520, duration = 0.07, type = "sine") {
+      if (!appState.sound) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      appState.sound = !appState.sound;
+      saveState();
+      document.getElementById("soundBtn").textContent = appState.sound ? "🔊" : "🔇";
+      triggerHaptic("light");
+      if (appState.sound) playTone(660, 0.08);
+    }
+
+    /* =========================================================
+       5. UI & NAVIGATION MANAGEMENT
+       ========================================================= */
+    function getLeagueInfo(rating) {
+      let current = LEAGUES[0];
+      let next = LEAGUES[1];
+      for (let i = 0; i < LEAGUES.length; i++) {
+        if (rating >= LEAGUES[i].min) {
+          current = LEAGUES[i];
+          next = LEAGUES[i + 1] || { name: "Max Liga", min: LEAGUES[i].min + 300 };
+        }
+      }
+      return { current: current.name, next: next.name };
+    }
+
+    function renderUI() {
+      const league = getLeagueInfo(appState.rating);
+      document.getElementById("playerName").textContent = appState.name;
+      document.getElementById("myGameName").textContent = appState.name;
+      document.getElementById("ratingVal").textContent = appState.rating;
+      document.getElementById("balanceVal").textContent = appState.balance;
+      document.getElementById("balansBig").textContent = appState.balance;
+      document.getElementById("currentLeague").textContent = league.current;
+      document.getElementById("nextLeague").textContent = league.next;
+      document.getElementById("statLeague").textContent = league.current;
+      document.getElementById("statWins").textContent = appState.wins;
+      document.getElementById("statLosses").textContent = appState.losses;
+      document.getElementById("soundBtn").textContent = appState.sound ? "🔊" : "🔇";
+
+      const avatarBox = document.getElementById("avatarContainer");
+      if (appState.photoUrl) {
+        avatarBox.innerHTML = `<img src="${appState.photoUrl}" alt="Avatar" />`;
+      } else {
+        avatarBox.textContent = "🌍";
+      }
+
+      const pct = Math.min(100, Math.round((appState.xp / appState.xpMax) * 100));
+      document.getElementById("xpBar").style.width = pct + "%";
+      document.getElementById("xpText").textContent = `${appState.xp}/${appState.xpMax}`;
+
+      const sw = document.getElementById("openSwitch");
+      const sub = document.getElementById("openStatusSub");
+      if (appState.openToPlay) {
+        sw.classList.add("on");
+        sub.textContent = "Faol — o'yinchilar sizga taklif yubora oladi";
+        sub.style.color = "var(--accent-green)";
+      } else {
+        sw.classList.remove("on");
+        sub.textContent = "Taklif olish uchun yoqing";
+        sub.style.color = "var(--text-secondary)";
+      }
+
+      document.body.className = appState.bgTheme === "aurora" ? "" : `theme-${appState.bgTheme}`;
+      document.querySelectorAll(".bg-dot-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.theme === appState.bgTheme);
+      });
+
+      const boardWrap = document.getElementById("boardWrapper");
+      boardWrap.className = `board-wrapper liquid-glass skin-${appState.activeSkin}`;
+
+      renderLeaderboard();
+      renderSkins();
+    }
+
+    function switchTab(tabName) {
+      playTone(480, 0.04);
+      triggerHaptic("light");
+      document.querySelectorAll(".nav-tab").forEach(t => {
+        t.classList.toggle("active", t.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".view-section").forEach(v => {
+        v.classList.toggle("active", v.id === `view-${tabName}`);
+      });
+    }
+
+    function setBgTheme(theme) {
+      appState.bgTheme = theme;
+      saveState();
+      renderUI();
+      triggerHaptic("light");
+      playTone(600, 0.05);
+    }
+
+    let inviteTimer = null;
+    function toggleOpenToPlay() {
+      appState.openToPlay = !appState.openToPlay;
+      saveState();
+      renderUI();
+      triggerHaptic("medium");
+      playTone(appState.openToPlay ? 720 : 380, 0.07);
+
+      clearTimeout(inviteTimer);
+      if (appState.openToPlay) {
+        inviteTimer = setTimeout(() => {
+          if (appState.openToPlay && !game.active) {
+            triggerHaptic("heavy");
+            showModal(`
+              <div class="radar-ring">⚔️</div>
+              <div class="modal-title">Yangi o'yin taklifi!</div>
+              <div class="modal-text"><strong>Sardor_UZ</strong> (Reyting: 1134) sizni shashka o'yiniga chorlamoqda.</div>
+              <div class="modal-actions">
+                <button class="primary-btn" onclick="closeModal(); startMatch('online', 'medium', 'Sardor_UZ', 1134)">Qabul qilish</button>
+                <button class="secondary-btn liquid-glass" onclick="closeModal()">Rad etish</button>
+              </div>
+            `);
+          }
+        }, 4500);
+      }
+    }
+
+    function renderLeaderboard() {
+      const players = [
+        { name: "Jasurbek_Pro", rating: 1640 },
+        { name: "Azizxon_07", rating: 1515 },
+        { name: "Bekzod_Master", rating: 1390 },
+        { name: "Diyorbek_UZ", rating: 1245 },
+        { name: appState.name + " (Siz)", rating: appState.rating, isMe: true },
+        { name: "Shoxrux_99", rating: 1085 }
+      ].sort((a, b) => b.rating - a.rating);
+
+      const list = document.getElementById("leaderboardList");
+      list.innerHTML = players.map((p, idx) => `
+        <div class="rank-row liquid-glass" style="${p.isMe ? 'border-color: rgba(0,255,136,0.55);' : ''}">
+          <div class="rank-left">
+            <div class="rank-num">${idx + 1}</div>
+            <div>
+              <div style="font-weight:700;font-size:14px;">${p.name}</div>
+              <div style="font-size:11px;color:var(--text-secondary);">${getLeagueInfo(p.rating).current}</div>
+            </div>
+          </div>
+          <div class="stat-chip">🏆 ${p.rating}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderSkins() {
+      const grid = document.getElementById("skinList");
+      grid.innerHTML = SKINS.map(s => {
+        const owned = appState.ownedSkins.includes(s.id);
+        const equipped = appState.activeSkin === s.id;
+        return `
+          <div class="skin-card liquid-glass">
+            <div>
+              <div style="font-weight:700;font-size:15px;margin-bottom:3px;">${s.name}</div>
+              <div style="font-size:12px;color:var(--text-secondary);">${s.desc}</div>
+            </div>
+            <button class="pill-btn liquid-glass pressable"
+              style="${equipped ? 'border-color:var(--accent-green);color:var(--accent-green);' : ''}"
+              onclick="selectOrBuySkin('${s.id}', ${s.price})">
+              ${equipped ? "✓ Tanlangan" : (owned ? "Tanlash" : `⭐ ${s.price}`)}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function selectOrBuySkin(id, price) {
+      if (appState.ownedSkins.includes(id)) {
+        appState.activeSkin = id;
+        saveState();
+        renderUI();
+        triggerHaptic("light");
+        playTone(620, 0.06);
+        return;
+      }
+      if (appState.balance >= price) {
+        appState.balance -= price;
+        appState.ownedSkins.push(id);
+        appState.activeSkin = id;
+        saveState();
+        renderUI();
+        triggerHaptic("medium");
+        playTone(840, 0.1);
+      } else {
+        showModal(`
+          <div class="modal-title">Yetarli ⭐ mavjud emas</div>
+          <div class="modal-text">Ushbu skin uchun ${price} ⭐ kerak. G'alaba qozonib yoki Balans bo'limidan kunlik bonus oling!</div>
+          <div class="modal-actions">
+            <button class="primary-btn" onclick="closeModal(); switchTab('balans')">Balansga o'tish</button>
+          </div>
+        `);
+      }
+    }
+
+    function claimDailyBonus() {
+      const today = new Date().toDateString();
+      if (appState.lastBonusDate === today) {
+        showModal(`
+          <div class="modal-title">Bonus olingan</div>
+          <div class="modal-text">Bugungi kunlik bonusni olib bo'lgansiz. Ertaga yana kiring!</div>
+          <div class="modal-actions"><button class="primary-btn" onclick="closeModal()">Tushunarli</button></div>
+        `);
+        return;
+      }
+      appState.balance += 25;
+      appState.lastBonusDate = today;
+      saveState();
+      renderUI();
+      triggerHaptic("heavy");
+      playTone(880, 0.12);
+    }
+
+    /* =========================================================
+       6. MODALS & MATCH LAUNCHERS
+       ========================================================= */
+    function showModal(html) {
+      document.getElementById("modalContent").innerHTML = html;
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalBackdrop").classList.remove("open");
+    }
+
+    function closeModalOnBg(e) {
+      if (e.target.id === "modalBackdrop") closeModal();
+    }
+
+    function openOnlineMatch() {
+      playTone(540, 0.06);
+      triggerHaptic("light");
+      showModal(`
+        <div class="radar-ring">📡</div>
+        <div class="modal-title">Raqib qidirilmoqda...</div>
+        <div class="modal-text">Sizning reytingingiz (${appState.rating}) bo'yicha munosib raqib tanlanmoqda</div>
+        <div class="modal-actions">
+          <button class="secondary-btn liquid-glass" onclick="cancelSearch()">Bekor qilish</button>
+        </div>
+      `);
+
+      const names = ["Alisher_UZ", "Timur_95", "Javohir_Pro", "Bobur_Chess", "Rustam_01"];
+      const oppName = names[Math.floor(Math.random() * names.length)];
+      const oppRating = appState.rating + Math.floor(Math.random() * 45) - 20;
+
+      window._searchTimeout = setTimeout(() => {
+        closeModal();
+        startMatch("online", "medium", oppName, oppRating);
+      }, 1500);
+    }
+
+    function cancelSearch() {
+      clearTimeout(window._searchTimeout);
+      closeModal();
+    }
+
+    function openFriendModal() {
+      playTone(540, 0.06);
+      triggerHaptic("light");
+      const roomCode = "SHK-" + Math.floor(1000 + Math.random() * 9000);
+      const shareUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      showModal(`
+        <div class="modal-title">Do'st bilan o'ynash</div>
+        <div class="modal-text">Telegram orqali do'stingizga taklif yuboring yoki bitta ekranda o'ynang.</div>
+        <div class="modal-actions">
+          <button class="primary-btn" onclick="shareInviteToTelegram('${shareUrl}', '${roomCode}')">✈️ Telegramda ulashish (${roomCode})</button>
+          <button class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('friend', 'none', 'Do\\'stingiz (Qora)', 1100)">👥 Bir telefonda 2 kishi o'ynash</button>
+          <button class="secondary-btn liquid-glass" onclick="closeModal()">Yopish</button>
+        </div>
+      `);
+    }
+
+    function shareInviteToTelegram(url, roomCode) {
+      triggerHaptic("medium");
+      const text = encodeURIComponent(`Men bilan Shashka o'yna! Xona kodi: ${roomCode}`);
+      const encodedUrl = encodeURIComponent(url);
+      if (tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(`https://t.me/share/url?url=${encodedUrl}&text=${text}`);
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      closeModal();
+      startMatch("online", "medium", "Do'stingiz", 1120);
+    }
+
+    function openPracticeModal() {
+      playTone(540, 0.06);
+      triggerHaptic("light");
+      showModal(`
+        <div class="modal-title">Dvijok darajasini tanlang</div>
+        <div class="modal-text">Sun'iy intellekt bilan mashq qiling va mahoratingizni oshiring.</div>
+        <div class="modal-actions">
+          <button class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('ai', 'easy', 'Dvijok (Oson)', 950)">🟢 Oson daraja</button>
+          <button class="primary-btn" onclick="closeModal(); startMatch('ai', 'medium', 'Dvijok (O\\'rta)', 1150)">🟡 O'rta daraja</button>
+          <button class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('ai', 'hard', 'Dvijok (Qiyin)', 1420)">🔴 Qiyin (Master)</button>
+        </div>
+      `);
+    }
+
+    function handleTopBack() {
+      if (game.active) {
+        exitGame();
+      } else if (tg && typeof tg.close === "function") {
+        tg.close();
+      } else {
+        switchTab("game");
+      }
+    }
+
+    /* =========================================================
+       7. COMPLETE 8x8 RUSSIAN CHECKERS (SHASHKA) ENGINE
+       ========================================================= */
+    const game = {
+      active: false,
+      mode: "ai",
+      difficulty: "medium",
+      oppName: "Raqib",
+      oppRating: 1120,
+      board: [],
+      turn: "w",
+      selected: null,
+      validMoves: [],
+      mustJumpFrom: null,
+      aiTimer: null
+    };
+
+    function createInitialBoard() {
+      const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if ((r + c) % 2 === 1) {
+            if (r < 3) b[r][c] = { color: "b", king: false };
+            else if (r > 4) b[r][c] = { color: "w", king: false };
+          }
+        }
+      }
+      return b;
+    }
+
+    function startMatch(mode, difficulty, oppName, oppRating) {
+      clearTimeout(game.aiTimer);
+      game.active = true;
+      game.mode = mode;
+      game.difficulty = difficulty;
+      game.oppName = oppName;
+      game.oppRating = oppRating;
+      game.board = createInitialBoard();
+      game.turn = "w";
+      game.selected = null;
+      game.mustJumpFrom = null;
+      game.validMoves = getAllMoves(game.board, "w", null);
+
+      document.getElementById("mainViews").style.display = "none";
+      document.getElementById("bottomDock").style.display = "none";
+      document.getElementById("gameArena").classList.add("active");
+      document.getElementById("topBackLabel").textContent = "Menyu";
+      document.getElementById("oppNameLabel").textContent = oppName;
+      document.getElementById("oppRatingLabel").textContent = `Reyting: ${oppRating}`;
+
+      renderBoard();
+      triggerHaptic("medium");
+      playTone(620, 0.08);
+    }
+
+    function restartCurrentMatch() {
+      startMatch(game.mode, game.difficulty, game.oppName, game.oppRating);
+    }
+
+    function exitGame() {
+      clearTimeout(game.aiTimer);
+      game.active = false;
+      document.getElementById("gameArena").classList.remove("active");
+      document.getElementById("mainViews").style.display = "block";
+      document.getElementById("bottomDock").style.display = "grid";
+      document.getElementById("topBackLabel").textContent = "Close";
+      renderUI();
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < 8 && c >= 0 && c < 8;
+    }
+
+    function getAllMoves(board, color, onlyFrom = null) {
+      const captures = [];
+      const normals = [];
+      const dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (onlyFrom && (onlyFrom[0] !== r || onlyFrom[1] !== c)) continue;
+          const p = board[r][c];
+          if (!p || p.color !== color) continue;
+
+          if (!p.king) {
+            for (const [dr, dc] of dirs) {
+              const mr = r + dr, mc = c + dc;
+              const lr = r + 2 * dr, lc = c + 2 * dc;
+              if (inBounds(lr, lc) && board[mr][mc] && board[mr][mc].color !== color && !board[lr][lc]) {
+                captures.push({ from: [r, c], to: [lr, lc], captured: [mr, mc] });
+              }
+            }
+            if (!onlyFrom) {
+              const fwd = color === "w" ? -1 : 1;
+              for (const dc of [-1, 1]) {
+                const nr = r + fwd, nc = c + dc;
+                if (inBounds(nr, nc) && !board[nr][nc]) {
+                  normals.push({ from: [r, c], to: [nr, nc], captured: null });
+                }
+              }
+            }
+          } else {
+            for (const [dr, dc] of dirs) {
+              let step = 1;
+              let enemyPos = null;
+              while (true) {
+                const nr = r + dr * step;
+                const nc = c + dc * step;
+                if (!inBounds(nr, nc)) break;
+                const cell = board[nr][nc];
+
+                if (!enemyPos) {
+                  if (!cell) {
+                    if (!onlyFrom) normals.push({ from: [r, c], to: [nr, nc], captured: null });
+                  } else if (cell.color === color) {
+                    break;
+                  } else {
+                    enemyPos = [nr, nc];
+                  }
+                } else {
+                  if (!cell) {
+                    captures.push({ from: [r, c], to: [nr, nc], captured: enemyPos });
+                  } else {
+                    break;
+                  }
+                }
+                step++;
+              }
+            }
+          }
+        }
+      }
+
+      return captures.length > 0 ? captures : normals;
+    }
+
+    function renderBoard() {
+      const grid = document.getElementById("boardGrid");
+      grid.innerHTML = "";
+
+      let wCount = 0, bCount = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (game.board[r][c]?.color === "w") wCount++;
+          if (game.board[r][c]?.color === "b") bCount++;
+        }
+      }
+      document.getElementById("whiteCountChip").textContent = `⚪ ${wCount}`;
+      document.getElementById("blackCountChip").textContent = `⚫ ${bCount}`;
+
+      const topStrip = document.getElementById("topPlayerStrip");
+      const botStrip = document.getElementById("bottomPlayerStrip");
+      const turnText = document.getElementById("turnIndicator");
+
+      if (game.turn === "w") {
+        botStrip.classList.add("turn-active");
+        topStrip.classList.remove("turn-active");
+        turnText.textContent = game.mustJumpFrom ? "Davom eting (urish majburiy!)" : "Sizning yurishingiz (Oq)";
+        turnText.style.color = "var(--accent-green)";
+      } else {
+        topStrip.classList.add("turn-active");
+        botStrip.classList.remove("turn-active");
+        turnText.textContent = game.mode === "friend" ? "Do'stingiz yurishi (Qora)" : "Raqib o'ylamoqda...";
+        turnText.style.color = "#fbbf24";
+      }
+
+      const activeMoves = game.selected
+        ? game.validMoves.filter(m => m.from[0] === game.selected[0] && m.from[1] === game.selected[1])
+        : [];
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = document.createElement("div");
+          const isDark = (r + c) % 2 === 1;
+          cell.className = `cell ${isDark ? "dark" : "light"}`;
+
+          const targetMove = activeMoves.find(m => m.to[0] === r && m.to[1] === c);
+          if (targetMove) {
+            cell.classList.add(targetMove.captured ? "capture-target" : "valid-target");
+          }
+
+          const piece = game.board[r][c];
+          if (piece) {
+            const pEl = document.createElement("div");
+            const isSel = game.selected && game.selected[0] === r && game.selected[1] === c;
+            pEl.className = `piece ${piece.color === "w" ? "white" : "black"} ${piece.king ? "king" : ""} ${isSel ? "selected" : ""}`;
+            cell.appendChild(pEl);
+          }
+
+          cell.onpointerdown = () => handleCellTap(r, c);
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    function handleCellTap(r, c) {
+      if (!game.active) return;
+      if (game.mode !== "friend" && game.turn !== "w") return;
+
+      const clickedPiece = game.board[r][c];
+
+      if (clickedPiece && clickedPiece.color === game.turn) {
+        if (game.mustJumpFrom && (game.mustJumpFrom[0] !== r || game.mustJumpFrom[1] !== c)) {
+          playTone(260, 0.06);
+          return;
+        }
+        const hasMoves = game.validMoves.some(m => m.from[0] === r && m.from[1] === c);
+        if (hasMoves) {
+          game.selected = [r, c];
+          triggerHaptic("light");
+          playTone(520, 0.04);
+          renderBoard();
+        } else {
+          playTone(280, 0.05);
+        }
+        return;
+      }
+
+      if (game.selected) {
+        const move = game.validMoves.find(
+          m => m.from[0] === game.selected[0] && m.from[1] === game.selected[1] && m.to[0] === r && m.to[1] === c
+        );
+        if (move) {
+          executeMove(move);
+        }
+      }
+    }
+
+    function executeMove(move) {
+      const [fr, fc] = move.from;
+      const [tr, tc] = move.to;
+      const piece = game.board[fr][fc];
+
+      game.board[tr][tc] = piece;
+      game.board[fr][fc] = null;
+
+      if (move.captured) {
+        const [cr, cc] = move.captured;
+        game.board[cr][cc] = null;
+        triggerHaptic("medium");
+        playTone(740, 0.09, "triangle");
+      } else {
+        triggerHaptic("light");
+        playTone(460, 0.05);
+      }
+
+      if (piece.color === "w" && tr === 0) piece.king = true;
+      if (piece.color === "b" && tr === 7) piece.king = true;
+
+      if (move.captured) {
+        const nextCaps = getAllMoves(game.board, game.turn, [tr, tc]).filter(m => m.captured);
+        if (nextCaps.length > 0) {
+          game.mustJumpFrom = [tr, tc];
+          game.selected = [tr, tc];
+          game.validMoves = nextCaps;
+          renderBoard();
+
+          if (game.mode !== "friend" && game.turn === "b") {
+            game.aiTimer = setTimeout(() => executeMove(nextCaps[0]), 420);
+          }
+          return;
+        }
+      }
+
+      game.mustJumpFrom = null;
+      game.selected = null;
+      game.turn = game.turn === "w" ? "b" : "w";
+      game.validMoves = getAllMoves(game.board, game.turn, null);
+
+      renderBoard();
+
+      if (game.validMoves.length === 0) {
+        const userWon = game.turn === "b";
+        finishMatch(userWon);
+        return;
+      }
+
+      if (game.mode !== "friend" && game.turn === "b") {
+        const delay = game.mode === "online" ? 650 + Math.random() * 500 : 450;
+        game.aiTimer = setTimeout(runOpponentAI, delay);
+      }
+    }
+
+    function runOpponentAI() {
+      if (!game.active || game.turn !== "b") return;
+      const moves = game.validMoves;
+      if (!moves.length) return;
+
+      let chosen = moves[0];
+      if (game.difficulty === "easy") {
+        chosen = moves[Math.floor(Math.random() * moves.length)];
+      } else {
+        let bestScore = -9999;
+        for (const m of moves) {
+          let score = Math.random() * 6;
+          if (m.captured) score += 45;
+          if (m.to[0] === 7) score += 30;
+          if (m.to[1] >= 2 && m.to[1] <= 5) score += 4;
+          if (game.difficulty === "hard") {
+            const danger = isSquareThreatened(game.board, m.from, m.to);
+            if (danger) score -= 22;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            chosen = m;
+          }
+        }
+      }
+      executeMove(chosen);
+    }
+
+    function isSquareThreatened(board, from, to) {
+      const sim = board.map(row => row.map(c => (c ? { ...c } : null)));
+      sim[to[0]][to[1]] = sim[from[0]][from[1]];
+      sim[from[0]][from[1]] = null;
+      const oppMoves = getAllMoves(sim, "w", null);
+      return oppMoves.some(m => m.captured && m.captured[0] === to[0] && m.captured[1] === to[1]);
+    }
+
+    function hintMove() {
+      if (!game.active || game.turn !== "w" || !game.validMoves.length) return;
+      const best = game.validMoves[0];
+      game.selected = best.from;
+      renderBoard();
+      triggerHaptic("light");
+      playTone(700, 0.07);
+    }
+
+    function finishMatch(userWon) {
+      game.active = false;
+      if (userWon) {
+        appState.rating += 18;
+        appState.balance += 35;
+        appState.wins += 1;
+        appState.xp = Math.min(appState.xpMax, appState.xp + 12);
+        triggerHaptic("heavy");
+        playTone(880, 0.16);
+      } else {
+        appState.rating = Math.max(800, appState.rating - 10);
+        appState.losses += 1;
+        triggerHaptic("medium");
+        playTone(240, 0.2);
+      }
+      saveState();
+
+      showModal(`
+        <div class="radar-ring">${userWon ? "🏆" : "🛡️"}</div>
+        <div class="modal-title">${userWon ? "G'alaba!" : "O'yin yakunlandi"}</div>
+        <div class="modal-text">
+          ${userWon
+            ? "Ajoyib o'yin! Sizga <strong>+18 reyting</strong> va <strong>+35 ⭐</strong> taqdim etildi."
+            : "Raqib bu safar ustun keldi (-10 reyting). Yana bir bor urinib ko'ring!"}
+        </div>
+        <div class="modal-actions">
+          <button class="primary-btn" onclick="closeModal(); restartCurrentMatch()">🔄 Qayta o'ynash</button>
+          <button class="secondary-btn liquid-glass" onclick="closeModal(); exitGame()">Bosh menyuga qaytish</button>
+        </div>
+      `);
+    }
+
+    // Handle room invite link (?room=SHK-XXXX) if opened via bot invite
+    (function checkInviteRoom() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const room = params.get("room");
+        if (room) {
+          showModal(`
+            <div class="radar-ring">🤝</div>
+            <div class="modal-title">Do'st taklifi (${room})</div>
+            <div class="modal-text">Siz maxsus o'yin xonasiga kirdingiz. O'yinni boshlashga tayyormisiz?</div>
+            <div class="modal-actions">
+              <button class="primary-btn" onclick="closeModal(); startMatch('online', 'medium', 'Do\\'stingiz (${room})', 1125)">O'yinni boshlash</button>
+              <button class="secondary-btn liquid-glass" onclick="closeModal()">Bekor qilish</button>
+            </div>
+          `);
+        }
+      } catch (e) {}
+    })();
+
+    // Initialize App
+    renderUI();
+  </script>
+</body>
+</html>
