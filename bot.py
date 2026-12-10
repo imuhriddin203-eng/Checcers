@@ -18,6 +18,7 @@ WEBAPP_URL = "https://SIZNING_USERNAME.github.io/shashka/"
 logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
+BOT_USERNAME = ""
 
 
 @dp.message(CommandStart())
@@ -26,8 +27,7 @@ async def cmd_start(message: types.Message, command: CommandObject):
     uid = user.id if user else 0
     first_name = user.first_name if (user and user.first_name) else "O'yinchi"
 
-    # Har bir foydalanuvchi o'z profili bilan ochilishi uchun parametrlar qo'shamiz
-    query = f"?uid={uid}&uname={quote(first_name)}"
+    query = f"?uid={uid}&uname={quote(first_name)}&bot={quote(BOT_USERNAME)}"
     if command.args:
         query += f"&room={quote(command.args)}"
 
@@ -58,12 +58,16 @@ async def cmd_start(message: types.Message, command: CommandObject):
 
 
 async def main():
+    global BOT_USERNAME
     await bot.delete_webhook(drop_pending_updates=True)
+
+    me = await bot.get_me()
+    BOT_USERNAME = me.username or ""
 
     await bot.set_chat_menu_button(
         menu_button=MenuButtonWebApp(
             text="🎮 O'ynash",
-            web_app=WebAppInfo(url=WEBAPP_URL),
+            web_app=WebAppInfo(url=f"{WEBAPP_URL}?bot={quote(BOT_USERNAME)}"),
         )
     )
 
