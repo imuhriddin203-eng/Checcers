@@ -1,22 +1,30 @@
-/* =========================================================
-   1. BOT SOZLAMALARI VA FOYDALANUVCHI PROFILINI ANIQLASH
-   ========================================================= */
-const BOT_USERNAME = "ShashkaOyna_Bot"; // Masalan: "shashka_uz_bot" (@ belgisiz!)
-const MQTT_BROKER = "wss://broker.emqx.io:8084/mqtt";
+window.__SHASHKA_LOADED__ = true;
+
+const MQTT_BROKERS = [
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt"
+];
 const ROOM_PREFIX = "uz_shashka_liquid_2026/room/";
+const LOBBY_TOPIC = "uz_shashka_liquid_2026/lobby_v1";
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+function safeDecode(str) {
+  try {
+    return decodeURIComponent(str);
+  } catch (e) {
+    return str;
+  }
+}
 
 function detectTelegramUser() {
   const params = new URLSearchParams(window.location.search);
   let user = null;
 
-  // 1) Telegram WebApp initDataUnsafe orqali olish
   if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
     user = tg.initDataUnsafe.user;
   }
 
-  // 2) Agar initDataUnsafe bo'sh bo'lsa, initData matnidan ajratib olish
   if (!user && tg && tg.initData) {
     try {
       const initParams = new URLSearchParams(tg.initData);
@@ -25,24 +33,41 @@ function detectTelegramUser() {
     } catch (e) {}
   }
 
-  // 3) Bot /start orqali yuborilgan URL parametrlardan olish
   const urlUid = params.get("uid");
   const urlName = params.get("uname");
+  const urlBot = params.get("bot");
 
-  const id = user?.id ? String(user.id) : (urlUid ? String(urlUid) : "guest_local");
+  if (urlBot) {
+    try {
+      localStorage.setItem("liquid_shashka_bot_user", urlBot.replace(/^@/, ""));
+    } catch (e) {}
+  }
+
+  const id = user && user.id ? String(user.id) : (urlUid ? String(urlUid) : "guest_local");
   let fullName = "O'yinchi";
 
   if (user && user.first_name) {
     fullName = user.last_name ? `${user.first_name} ${user.last_name}` : user.first_name;
   } else if (urlName) {
-    fullName = decodeURIComponent(urlName);
+    fullName = safeDecode(urlName);
   }
 
   return {
     id,
     name: fullName,
-    photoUrl: user?.photo_url || ""
+    photoUrl: (user && user.photo_url) ? user.photo_url : ""
   };
+}
+
+function getBotUsername() {
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = params.get("bot");
+  if (fromUrl) return fromUrl.replace(/^@/, "");
+  try {
+    const saved = localStorage.getItem("liquid_shashka_bot_user");
+    if (saved) return saved.replace(/^@/, "");
+  } catch (e) {}
+  return "";
 }
 
 const currentUser = detectTelegramUser();
@@ -87,7 +112,6 @@ function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     const merged = saved ? { ...DEFAULT_STATE, ...saved } : { ...DEFAULT_STATE };
-    // Har safar kirganda Telegramdagi joriy ism va rasmni yangilab qo'yamiz
     if (currentUser.name && currentUser.name !== "O'yinchi") {
       merged.name = currentUser.name;
     }
@@ -107,7 +131,7 @@ function saveState() {
 }
 
 /* =========================================================
-   2. TELEGRAM MINI APP SDK SOZLAMALARI
+   TELEGRAM MINI APP SDK
    ========================================================= */
 function triggerHaptic(style = "light") {
   try {
@@ -118,9 +142,9 @@ function triggerHaptic(style = "light") {
 }
 
 if (tg) {
-  tg.ready();
-  tg.expand();
   try {
+    tg.ready();
+    tg.expand();
     tg.setHeaderColor("#060913");
     tg.setBackgroundColor("#060913");
     if (typeof tg.disableVerticalSwipes === "function") {
@@ -130,7 +154,7 @@ if (tg) {
 }
 
 /* =========================================================
-   3. 90Hz GPU ORB ANIMATOR (11.1ms Kadr Tezligi)
+   90Hz GPU ORB ANIMATOR
    ========================================================= */
 (function start90HzOrbs() {
   const orbs = [
@@ -161,13 +185,13 @@ if (tg) {
 })();
 
 setInterval(() => {
-  const ms = 24 + Math.floor(Math.random() * 12);
+  const ms = net.connected ? (22 + Math.floor(Math.random() * 14)) : (35 + Math.floor(Math.random() * 15));
   const pingEl = document.getElementById("pingValue");
   if (pingEl) pingEl.textContent = ms + " ms";
 }, 3200);
 
 /* =========================================================
-   4. OVOZ SINTEZATORI
+   OVOZ SINTEZATORI
    ========================================================= */
 let audioCtx = null;
 function playTone(freq = 520, duration = 0.07, type = "sine") {
@@ -196,7 +220,7 @@ function toggleSound() {
 }
 
 /* =========================================================
-   5. UI VA NAVIGATSIYA BOSHQARUVI
+   UI VA NAVIGATSIYA BOSHQARUVI
    ========================================================= */
 function getLeagueInfo(rating) {
   let current = LEAGUES[0];
@@ -325,7 +349,7 @@ function renderSkins() {
           <div style="font-weight:700;font-size:15px;margin-bottom:3px;">${s.name}</div>
           <div style="font-size:12px;color:var(--text-secondary);">${s.desc}</div>
         </div>
-        <button class="pill-btn liquid-glass pressable"
+        <button type="button" class="pill-btn liquid-glass pressable"
           style="${equipped ? 'border-color:var(--accent-green);color:var(--accent-green);' : ''}"
           onclick="selectOrBuySkin('${s.id}', ${s.price})">
           ${equipped ? "✓ Tanlangan" : (owned ? "Tanlash" : `⭐ ${s.price}`)}
@@ -357,7 +381,7 @@ function selectOrBuySkin(id, price) {
       <div class="modal-title">Yetarli ⭐ mavjud emas</div>
       <div class="modal-text">Ushbu skin uchun ${price} ⭐ kerak. G'alaba qozonib yoki Balans bo'limidan kunlik bonus oling!</div>
       <div class="modal-actions">
-        <button class="primary-btn" onclick="closeModal(); switchTab('balans')">Balansga o'tish</button>
+        <button type="button" class="primary-btn" onclick="closeModal(); switchTab('balans')">Balansga o'tish</button>
       </div>
     `);
   }
@@ -369,7 +393,7 @@ function claimDailyBonus() {
     showModal(`
       <div class="modal-title">Bonus olingan</div>
       <div class="modal-text">Bugungi kunlik bonusni olib bo'lgansiz. Ertaga yana kiring!</div>
-      <div class="modal-actions"><button class="primary-btn" onclick="closeModal()">Tushunarli</button></div>
+      <div class="modal-actions"><button type="button" class="primary-btn" onclick="closeModal()">Tushunarli</button></div>
     `);
     return;
   }
@@ -382,21 +406,83 @@ function claimDailyBonus() {
 }
 
 /* =========================================================
-   6. REAL-TIME DO'ST BILAN O'YNASH (MQTT MULTIPLAYER)
+   REAL-TIME TARMOQ (MULTI-CDN + MULTI-BROKER + QAYTA ULANISH)
    ========================================================= */
+let mqttLoadPromise = null;
+
+function loadMqttLibrary() {
+  if (typeof window.mqtt !== "undefined") return Promise.resolve(true);
+  if (mqttLoadPromise) return mqttLoadPromise;
+
+  const cdns = [
+    "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
+    "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"
+  ];
+
+  mqttLoadPromise = new Promise((resolve) => {
+    let idx = 0;
+    function tryNext() {
+      if (typeof window.mqtt !== "undefined") {
+        resolve(true);
+        return;
+      }
+      if (idx >= cdns.length) {
+        mqttLoadPromise = null;
+        resolve(false);
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = cdns[idx++];
+      s.async = true;
+      s.onload = () => resolve(typeof window.mqtt !== "undefined");
+      s.onerror = () => tryNext();
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+
+  return mqttLoadPromise;
+}
+
+// Sahifa ochilishi bilan fonda MQTT kutubxonasini tayyorlab qo'yamiz
+loadMqttLibrary();
+
 const net = {
   client: null,
   roomCode: null,
   topic: null,
-  role: null, // 'host' (Oq) | 'guest' (Qora)
-  clientId: "usr_" + Math.random().toString(36).slice(2, 10),
-  connected: false
+  role: null, // 'host' | 'guest'
+  clientId: "usr_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36),
+  connected: false,
+  brokerIdx: 0,
+  handshakeTimer: null,
+  lobbyTimer: null,
+  lobbyTimeout: null,
+  inLobby: false,
+  matched: false
 };
 
-function disconnectNetwork() {
+function clearNetTimers() {
+  if (net.handshakeTimer) {
+    clearInterval(net.handshakeTimer);
+    net.handshakeTimer = null;
+  }
+  if (net.lobbyTimer) {
+    clearInterval(net.lobbyTimer);
+    net.lobbyTimer = null;
+  }
+  if (net.lobbyTimeout) {
+    clearTimeout(net.lobbyTimeout);
+    net.lobbyTimeout = null;
+  }
+}
+
+function disconnectNetwork(sendLeave = true) {
+  clearNetTimers();
   if (net.client) {
     try {
-      if (net.topic && net.connected) {
+      if (sendLeave && net.topic && net.connected) {
         net.client.publish(net.topic, JSON.stringify({ type: "leave", senderId: net.clientId }));
       }
       net.client.end(true);
@@ -407,15 +493,82 @@ function disconnectNetwork() {
   net.topic = null;
   net.role = null;
   net.connected = false;
+  net.inLobby = false;
+  net.matched = false;
 }
 
 function buildInviteLink(roomCode) {
-  if (BOT_USERNAME && BOT_USERNAME !== "SIZNING_BOT_USERNAME") {
-    return `https://t.me/${BOT_USERNAME}?start=${roomCode}`;
+  const botUser = getBotUsername();
+  if (botUser) {
+    return `https://t.me/${botUser}?start=${roomCode}`;
   }
   return `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
 }
 
+function connectBroker(topics, onConnected, onMessage) {
+  loadMqttLibrary().then((ok) => {
+    if (!ok) {
+      const st = document.getElementById("roomWaitStatus") || document.getElementById("lobbyWaitStatus");
+      if (st) st.textContent = "Internet ulanishi sust. Qayta urinib ko'ring.";
+      return;
+    }
+
+    const brokerUrl = MQTT_BROKERS[net.brokerIdx % MQTT_BROKERS.length];
+    let connectedOnce = false;
+
+    const fallbackTimer = setTimeout(() => {
+      if (!connectedOnce && net.client) {
+        try { net.client.end(true); } catch (e) {}
+        net.brokerIdx++;
+        connectBroker(topics, onConnected, onMessage);
+      }
+    }, 4000);
+
+    net.client = window.mqtt.connect(brokerUrl, {
+      clientId: net.clientId,
+      clean: true,
+      keepalive: 20,
+      reconnectPeriod: 1500,
+      connectTimeout: 6000
+    });
+
+    net.client.on("connect", () => {
+      connectedOnce = true;
+      clearTimeout(fallbackTimer);
+      net.connected = true;
+      const list = Array.isArray(topics) ? topics : [topics];
+      list.forEach(t => net.client.subscribe(t));
+      if (onConnected) onConnected();
+    });
+
+    net.client.on("close", () => {
+      net.connected = false;
+    });
+
+    net.client.on("message", (topic, payload) => {
+      let msg = null;
+      try {
+        msg = JSON.parse(payload.toString());
+      } catch (e) {
+        return;
+      }
+      if (!msg || msg.senderId === net.clientId) return;
+      onMessage(topic, msg);
+    });
+  });
+}
+
+function publishTo(topic, data) {
+  if (net.client && net.connected && topic) {
+    try {
+      net.client.publish(topic, JSON.stringify({ ...data, senderId: net.clientId }));
+    } catch (e) {}
+  }
+}
+
+/* =========================================================
+   DO'ST BILAN O'YNASH (REAL-TIME XONA)
+   ========================================================= */
 function openFriendModal() {
   playTone(540, 0.06);
   triggerHaptic("light");
@@ -423,21 +576,22 @@ function openFriendModal() {
     <div class="modal-title">Do'st bilan o'ynash</div>
     <div class="modal-text">Onlayn xona yaratib do'stingizga havola yuboring — ikkalangiz o'z telefoningizdan jonli o'ynaysiz.</div>
     <div class="modal-actions">
-      <button class="primary-btn" onclick="createOnlineFriendRoom()">🌐 Onlayn xona yaratish</button>
-      <button class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('local_2p', 'none', 'Do\\'stingiz (Qora)', 1100, 'w', '')">👥 Bitta telefonda 2 kishi</button>
-      <button class="secondary-btn liquid-glass" onclick="closeModal()">Yopish</button>
+      <button type="button" class="primary-btn" onclick="createOnlineFriendRoom()">🌐 Onlayn xona yaratish</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('local_2p', 'none', 'Do\\'stingiz (Qora)', 1100, 'w', '')">👥 Bitta telefonda 2 kishi</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="closeModal()">Yopish</button>
     </div>
   `);
 }
 
 function createOnlineFriendRoom() {
-  disconnectNetwork();
+  disconnectNetwork(false);
   const roomCode = "SHK" + Math.floor(1000 + Math.random() * 9000);
   const inviteUrl = buildInviteLink(roomCode);
 
   net.roomCode = roomCode;
   net.topic = ROOM_PREFIX + roomCode;
   net.role = "host";
+  net.matched = false;
 
   showModal(`
     <div class="radar-ring">📡</div>
@@ -445,23 +599,42 @@ function createOnlineFriendRoom() {
     <div class="room-code-pill">${roomCode}</div>
     <div class="modal-text" id="roomWaitStatus">Serverga ulanmoqda...</div>
     <div class="modal-actions">
-      <button class="primary-btn" onclick="shareRoomLink('${inviteUrl}', '${roomCode}')">✈️ Telegramda do'stga yuborish</button>
-      <button class="secondary-btn liquid-glass" onclick="copyRoomLink('${inviteUrl}')">📋 Havolani nusxalash</button>
-      <button class="secondary-btn liquid-glass" onclick="cancelOnlineRoom()">Bekor qilish</button>
+      <button type="button" class="primary-btn" onclick="shareRoomLink('${inviteUrl}', '${roomCode}')">✈️ Telegramda do'stga yuborish</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="copyRoomLink('${inviteUrl}')">📋 Havolani nusxalash</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="cancelOnlineRoom()">Bekor qilish</button>
     </div>
   `);
 
-  connectToRoomBroker(() => {
-    const st = document.getElementById("roomWaitStatus");
-    if (st) st.textContent = "Do'stingiz havolani ochishi kutilmoqda...";
-  });
+  connectBroker(
+    net.topic,
+    () => {
+      const st = document.getElementById("roomWaitStatus");
+      if (st && !net.matched) {
+        st.textContent = "Server tayyor! Havolani do'stingizga yuboring va shu oynada kuting...";
+      }
+      // Mezbon xona ochiq ekanini har 2 soniyada e'lon qilib turadi
+      clearInterval(net.handshakeTimer);
+      net.handshakeTimer = setInterval(() => {
+        if (!net.matched && net.connected) {
+          publishTo(net.topic, {
+            type: "host_ready",
+            hostName: appState.name,
+            hostRating: appState.rating,
+            hostPhoto: appState.photoUrl
+          });
+        }
+      }, 2000);
+    },
+    (topic, msg) => handleRoomMessage(topic, msg)
+  );
 }
 
 function joinOnlineFriendRoom(roomCode) {
-  disconnectNetwork();
+  disconnectNetwork(false);
   net.roomCode = roomCode;
   net.topic = ROOM_PREFIX + roomCode;
   net.role = "guest";
+  net.matched = false;
 
   showModal(`
     <div class="radar-ring">🤝</div>
@@ -469,100 +642,98 @@ function joinOnlineFriendRoom(roomCode) {
     <div class="room-code-pill">${roomCode}</div>
     <div class="modal-text" id="roomWaitStatus">Do'stingiz bilan aloqa o'rnatilmoqda...</div>
     <div class="modal-actions">
-      <button class="secondary-btn liquid-glass" onclick="cancelOnlineRoom()">Bekor qilish</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="cancelOnlineRoom()">Bekor qilish</button>
     </div>
   `);
 
-  connectToRoomBroker(() => {
-    // Mehmon xonaga kirganini mezbonga e'lon qiladi
-    sendNetMessage({
+  const sendJoin = () => {
+    publishTo(net.topic, {
       type: "join",
       name: appState.name,
       rating: appState.rating,
       photoUrl: appState.photoUrl
     });
-  });
+  };
+
+  connectBroker(
+    net.topic,
+    () => {
+      const st = document.getElementById("roomWaitStatus");
+      if (st && !net.matched) {
+        st.textContent = "Ulandi! Do'stingiz o'yinni boshlashi kutilmoqda...";
+      }
+      sendJoin();
+      clearInterval(net.handshakeTimer);
+      net.handshakeTimer = setInterval(() => {
+        if (!net.matched && net.connected) sendJoin();
+      }, 1500);
+    },
+    (topic, msg) => handleRoomMessage(topic, msg)
+  );
 }
 
-function connectToRoomBroker(onReady) {
-  if (typeof mqtt === "undefined") {
-    const st = document.getElementById("roomWaitStatus");
-    if (st) st.textContent = "Internet ulanishini tekshiring (MQTT yuklanmadi).";
-    return;
-  }
+function handleRoomMessage(topic, msg) {
+  if (topic !== net.topic) return;
 
-  net.client = mqtt.connect(MQTT_BROKER, {
-    clientId: net.clientId,
-    clean: true,
-    connectTimeout: 8000
-  });
-
-  net.client.on("connect", () => {
-    net.connected = true;
-    net.client.subscribe(net.topic, (err) => {
-      if (!err && onReady) onReady();
-    });
-  });
-
-  net.client.on("message", (topic, payload) => {
-    if (topic !== net.topic) return;
-    let msg = null;
-    try {
-      msg = JSON.parse(payload.toString());
-    } catch (e) {
-      return;
-    }
-    if (!msg || msg.senderId === net.clientId) return;
-    handleNetMessage(msg);
-  });
-}
-
-function sendNetMessage(data) {
-  if (net.client && net.connected && net.topic) {
-    net.client.publish(net.topic, JSON.stringify({ ...data, senderId: net.clientId }));
-  }
-}
-
-function handleNetMessage(msg) {
-  // 1. Mezbon (Host) mehmon ulanganini ko'radi va o'yinni boshlaydi
+  // Mezbon mehmonni qabul qiladi
   if (msg.type === "join" && net.role === "host") {
-    sendNetMessage({
+    const startPayload = {
       type: "start",
       hostName: appState.name,
       hostRating: appState.rating,
       hostPhoto: appState.photoUrl
-    });
-    closeModal();
-    startMatch("pvp_online", "none", msg.name || "Do'stingiz", msg.rating || 1112, "w", msg.photoUrl || "");
+    };
+    publishTo(net.topic, startPayload);
+    setTimeout(() => publishTo(net.topic, startPayload), 600);
+
+    if (!net.matched) {
+      net.matched = true;
+      clearNetTimers();
+      closeModal();
+      startMatch("pvp_online", "none", msg.name || "Do'stingiz", msg.rating || 1112, "w", msg.photoUrl || "");
+    }
   }
 
-  // 2. Mehmon (Guest) mehmondorchilik tasdig'ini oladi va Qora toshlarda o'yinni boshlaydi
-  if (msg.type === "start" && net.role === "guest") {
-    closeModal();
-    startMatch("pvp_online", "none", msg.hostName || "Do'stingiz", msg.hostRating || 1112, "b", msg.hostPhoto || "");
+  // Mehmon mezbondan tasdiq oladi (yoki host_ready ni ko'radi)
+  if ((msg.type === "start" || msg.type === "host_ready") && net.role === "guest") {
+    if (msg.type === "host_ready") {
+      publishTo(net.topic, {
+        type: "join",
+        name: appState.name,
+        rating: appState.rating,
+        photoUrl: appState.photoUrl
+      });
+    }
+    if (!net.matched) {
+      net.matched = true;
+      clearNetTimers();
+      closeModal();
+      startMatch("pvp_online", "none", msg.hostName || "Do'stingiz", msg.hostRating || 1112, "b", msg.hostPhoto || "");
+    }
   }
 
-  // 3. Raqib yurishini qabul qilish
+  // Raqib yurishini qabul qilish va taxtani sinxronlash
   if (msg.type === "move" && game.active && game.mode === "pvp_online") {
-    executeMove(msg.move, true);
+    if (typeof msg.ply === "number" && msg.ply <= game.ply) return;
+    executeMove(msg.move, true, msg.ply);
   }
 
-  // 4. Qayta o'ynash so'rovi
+  // Qayta o'ynash
   if (msg.type === "rematch" && game.mode === "pvp_online") {
     closeModal();
     startMatch("pvp_online", "none", game.oppName, game.oppRating, game.myColor, game.oppPhoto);
   }
 
-  // 5. Raqib o'yindan chiqib ketganda
+  // Raqib chiqib ketganda
   if (msg.type === "leave" && game.active && game.mode === "pvp_online") {
     game.active = false;
-    disconnectNetwork();
+    disconnectNetwork(false);
     showModal(`
       <div class="radar-ring">🚪</div>
       <div class="modal-title">Raqib o'yindan chiqdi</div>
       <div class="modal-text">${game.oppName} o'yinni tark etdi.</div>
       <div class="modal-actions">
-        <button class="primary-btn" onclick="closeModal(); exitGame(false)">Bosh menyuga qaytish</button>
+        <button type="button" class="primary-btn" onclick="closeModal(); exitGame(false)">Bosh menyuga qaytish</button>
       </div>
     `);
   }
@@ -587,12 +758,134 @@ function copyRoomLink(url) {
 }
 
 function cancelOnlineRoom() {
-  disconnectNetwork();
+  disconnectNetwork(true);
+  closeModal();
+}
+
+// Android Telegram WebApp orqa fondan qaytganda ulanishni avtomatik tiklash
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && net.roomCode && !net.connected) {
+    if (net.role === "host" && !net.matched) {
+      connectBroker(net.topic, null, (t, m) => handleRoomMessage(t, m));
+    } else if (net.role === "guest" && !net.matched) {
+      joinOnlineFriendRoom(net.roomCode);
+    } else if (game.active && game.mode === "pvp_online") {
+      connectBroker(net.topic, null, (t, m) => handleRoomMessage(t, m));
+    }
+  }
+});
+
+/* =========================================================
+   HAQIQIY ONLAYN "RAQIB TOPISH" (LOBBY MATCHMAKING)
+   ========================================================= */
+function openOnlineMatch() {
+  playTone(540, 0.06);
+  triggerHaptic("light");
+  disconnectNetwork(false);
+
+  const myLobbyRoom = "SHK" + Math.floor(1000 + Math.random() * 9000);
+  net.inLobby = true;
+  net.matched = false;
+
+  showModal(`
+    <div class="radar-ring">📡</div>
+    <div class="modal-title">Onlayn raqib qidirilmoqda...</div>
+    <div class="modal-text" id="lobbyWaitStatus">Tarmoqqa ulanmoqda... Reyting: ${appState.rating}</div>
+    <div class="modal-actions">
+      <button type="button" class="secondary-btn liquid-glass" onclick="cancelSearch()">Bekor qilish</button>
+    </div>
+  `);
+
+  const announceSeek = () => {
+    publishTo(LOBBY_TOPIC, {
+      type: "seeking",
+      name: appState.name,
+      rating: appState.rating,
+      photoUrl: appState.photoUrl,
+      roomCode: myLobbyRoom
+    });
+  };
+
+  connectBroker(
+    LOBBY_TOPIC,
+    () => {
+      const st = document.getElementById("lobbyWaitStatus");
+      if (st && net.inLobby) {
+        st.textContent = "Onlayn o'yinchilar qidirilmoqda...";
+      }
+      announceSeek();
+      clearInterval(net.lobbyTimer);
+      net.lobbyTimer = setInterval(() => {
+        if (net.inLobby && !net.matched && net.connected) announceSeek();
+      }, 1500);
+    },
+    (topic, msg) => {
+      if (topic !== LOBBY_TOPIC || !net.inLobby || net.matched) return;
+      if (msg.type === "seeking" && msg.roomCode) {
+        net.inLobby = false;
+        clearNetTimers();
+        // Kichik clientId ega bo'lgan foydalanuvchi xona ochadi (Host), ikkinchisi qo'shiladi (Guest)
+        if (net.clientId < msg.senderId) {
+          startHostedLobbyRoom(myLobbyRoom, msg);
+        } else {
+          joinOnlineFriendRoom(msg.roomCode);
+        }
+      }
+    }
+  );
+
+  // 10 soniyada boshqa jonli o'yinchi topilmasa, darhol o'ynash imkonini beramiz
+  net.lobbyTimeout = setTimeout(() => {
+    if (!net.inLobby || net.matched) return;
+    const names = ["Alisher_UZ", "Timur_95", "Javohir_Pro", "Bobur_Chess", "Rustam_01"];
+    const oppName = names[Math.floor(Math.random() * names.length)];
+    const oppRating = appState.rating + Math.floor(Math.random() * 45) - 20;
+
+    showModal(`
+      <div class="radar-ring">⚔️</div>
+      <div class="modal-title">Raqib tayyor!</div>
+      <div class="modal-text">Hozircha jonli navbat bo'sh. <strong>${oppName}</strong> (${oppRating}) bilan o'yinni boshlaymizmi?</div>
+      <div class="modal-actions">
+        <button type="button" class="primary-btn" onclick="disconnectNetwork(false); closeModal(); startMatch('ai_online', 'medium', '${oppName}', ${oppRating}, 'w', '')">🎮 O'yinni boshlash</button>
+        <button type="button" class="secondary-btn liquid-glass" onclick="cancelSearch()">Bekor qilish</button>
+      </div>
+    `);
+  }, 10000);
+}
+
+function startHostedLobbyRoom(roomCode, oppMsg) {
+  disconnectNetwork(false);
+  net.roomCode = roomCode;
+  net.topic = ROOM_PREFIX + roomCode;
+  net.role = "host";
+  net.matched = false;
+
+  connectBroker(
+    net.topic,
+    () => {
+      clearInterval(net.handshakeTimer);
+      net.handshakeTimer = setInterval(() => {
+        if (!net.matched && net.connected) {
+          publishTo(net.topic, {
+            type: "host_ready",
+            hostName: appState.name,
+            hostRating: appState.rating,
+            hostPhoto: appState.photoUrl
+          });
+        }
+      }, 1000);
+    },
+    (topic, msg) => handleRoomMessage(topic, msg)
+  );
+}
+
+function cancelSearch() {
+  disconnectNetwork(false);
   closeModal();
 }
 
 /* =========================================================
-   7. MODALLAR VA O'YIN REJIMLARI
+   MODALLAR VA MASHQ REJIMI
    ========================================================= */
 function showModal(html) {
   document.getElementById("modalContent").innerHTML = html;
@@ -603,37 +896,6 @@ function closeModal() {
   document.getElementById("modalBackdrop").classList.remove("open");
 }
 
-function closeModalOnBg(e) {
-  if (e.target.id === "modalBackdrop" && !net.roomCode) closeModal();
-}
-
-function openOnlineMatch() {
-  playTone(540, 0.06);
-  triggerHaptic("light");
-  showModal(`
-    <div class="radar-ring">📡</div>
-    <div class="modal-title">Raqib qidirilmoqda...</div>
-    <div class="modal-text">Sizning reytingingiz (${appState.rating}) bo'yicha munosib raqib tanlanmoqda</div>
-    <div class="modal-actions">
-      <button class="secondary-btn liquid-glass" onclick="cancelSearch()">Bekor qilish</button>
-    </div>
-  `);
-
-  const names = ["Alisher_UZ", "Timur_95", "Javohir_Pro", "Bobur_Chess", "Rustam_01"];
-  const oppName = names[Math.floor(Math.random() * names.length)];
-  const oppRating = appState.rating + Math.floor(Math.random() * 45) - 20;
-
-  window._searchTimeout = setTimeout(() => {
-    closeModal();
-    startMatch("ai_online", "medium", oppName, oppRating, "w", "");
-  }, 1400);
-}
-
-function cancelSearch() {
-  clearTimeout(window._searchTimeout);
-  closeModal();
-}
-
 function openPracticeModal() {
   playTone(540, 0.06);
   triggerHaptic("light");
@@ -641,9 +903,9 @@ function openPracticeModal() {
     <div class="modal-title">Dvijok darajasini tanlang</div>
     <div class="modal-text">Sun'iy intellekt bilan mashq qiling va mahoratingizni oshiring.</div>
     <div class="modal-actions">
-      <button class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('ai', 'easy', 'Dvijok (Oson)', 950, 'w', '')">🟢 Oson daraja</button>
-      <button class="primary-btn" onclick="closeModal(); startMatch('ai', 'medium', 'Dvijok (O\\'rta)', 1150, 'w', '')">🟡 O'rta daraja</button>
-      <button class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('ai', 'hard', 'Dvijok (Qiyin)', 1420, 'w', '')">🔴 Qiyin (Master)</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('ai', 'easy', 'Dvijok (Oson)', 950, 'w', '')">🟢 Oson daraja</button>
+      <button type="button" class="primary-btn" onclick="closeModal(); startMatch('ai', 'medium', 'Dvijok (O\\'rta)', 1150, 'w', '')">🟡 O'rta daraja</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="closeModal(); startMatch('ai', 'hard', 'Dvijok (Qiyin)', 1420, 'w', '')">🔴 Qiyin (Master)</button>
     </div>
   `);
 }
@@ -659,18 +921,19 @@ function handleTopBack() {
 }
 
 /* =========================================================
-   8. 8x8 RUS SHASHKASI DVIGATELI (2 KISHILIK VA AI)
+   8x8 RUS SHASHKASI DVIGATELI
    ========================================================= */
 const game = {
   active: false,
-  mode: "ai", // 'ai' | 'ai_online' | 'local_2p' | 'pvp_online'
+  mode: "ai",
   difficulty: "medium",
-  myColor: "w", // 'w' (Oq) | 'b' (Qora)
+  myColor: "w",
   oppName: "Raqib",
   oppRating: 1120,
   oppPhoto: "",
   board: [],
   turn: "w",
+  ply: 0,
   selected: null,
   validMoves: [],
   mustJumpFrom: null,
@@ -701,6 +964,7 @@ function startMatch(mode, difficulty, oppName, oppRating, myColor = "w", oppPhot
   game.oppPhoto = oppPhoto;
   game.board = createInitialBoard();
   game.turn = "w";
+  game.ply = 0;
   game.selected = null;
   game.mustJumpFrom = null;
   game.validMoves = getAllMoves(game.board, "w", null);
@@ -726,7 +990,7 @@ function startMatch(mode, difficulty, oppName, oppRating, myColor = "w", oppPhot
 
 function restartCurrentMatch() {
   if (game.mode === "pvp_online") {
-    sendNetMessage({ type: "rematch" });
+    publishTo(net.topic, { type: "rematch" });
   }
   startMatch(game.mode, game.difficulty, game.oppName, game.oppRating, game.myColor, game.oppPhoto);
 }
@@ -734,7 +998,7 @@ function restartCurrentMatch() {
 function exitGame(notifyRemote = true) {
   clearTimeout(game.aiTimer);
   if (notifyRemote && game.mode === "pvp_online") {
-    disconnectNetwork();
+    disconnectNetwork(true);
   }
   game.active = false;
   document.getElementById("gameArena").classList.remove("active");
@@ -856,7 +1120,6 @@ function renderBoard() {
     ? game.validMoves.filter(m => m.from[0] === game.selected[0] && m.from[1] === game.selected[1])
     : [];
 
-  // Agar o'yinchi Qora toshda bo'lsa, taxta unga qulay bo'lishi uchun aylantiriladi
   const isFlipped = game.myColor === "b";
 
   for (let rowIdx = 0; rowIdx < 8; rowIdx++) {
@@ -881,7 +1144,7 @@ function renderBoard() {
         cell.appendChild(pEl);
       }
 
-      cell.onpointerdown = () => handleCellTap(r, c);
+      cell.addEventListener("click", () => handleCellTap(r, c));
       grid.appendChild(cell);
     }
   }
@@ -890,7 +1153,6 @@ function renderBoard() {
 function handleCellTap(r, c) {
   if (!game.active) return;
 
-  // Onlayn yoki AI rejimda faqat o'z navbatida yurish mumkin
   if (game.mode !== "local_2p" && game.turn !== game.myColor) {
     playTone(250, 0.05);
     return;
@@ -925,10 +1187,11 @@ function handleCellTap(r, c) {
   }
 }
 
-function executeMove(move, isRemote = false) {
-  // Onlayn do'st rejimida o'z yurishimizni do'stga yuboramiz
+function executeMove(move, isRemote = false, remotePly = null) {
+  game.ply = remotePly !== null ? remotePly : (game.ply + 1);
+
   if (!isRemote && game.mode === "pvp_online") {
-    sendNetMessage({ type: "move", move });
+    publishTo(net.topic, { type: "move", move, ply: game.ply });
   }
 
   const [fr, fc] = move.from;
@@ -952,7 +1215,6 @@ function executeMove(move, isRemote = false) {
   if (piece.color === "w" && tr === 0) piece.king = true;
   if (piece.color === "b" && tr === 7) piece.king = true;
 
-  // Ketma-ket urish tekshiruvi
   if (move.captured) {
     const nextCaps = getAllMoves(game.board, game.turn, [tr, tc]).filter(m => m.captured);
     if (nextCaps.length > 0) {
@@ -1060,15 +1322,52 @@ function finishMatch(userWon) {
         : "Raqib bu safar ustun keldi (-10 reyting). Yana bir bor urinib ko'ring!"}
     </div>
     <div class="modal-actions">
-      <button class="primary-btn" onclick="closeModal(); restartCurrentMatch()">🔄 Qayta o'ynash</button>
-      <button class="secondary-btn liquid-glass" onclick="closeModal(); exitGame(true)">Bosh menyuga qaytish</button>
+      <button type="button" class="primary-btn" onclick="closeModal(); restartCurrentMatch()">🔄 Qayta o'ynash</button>
+      <button type="button" class="secondary-btn liquid-glass" onclick="closeModal(); exitGame(true)">Bosh menyuga qaytish</button>
     </div>
   `);
 }
 
 /* =========================================================
-   9. TAKLIF HAVOLASINI TEKSHIRISH VA ISHGA TUSHIRISH
+   TUGMALARNI ULASH VA ISHGA TUSHIRISH
    ========================================================= */
+document.getElementById("topBackBtn").addEventListener("click", handleTopBack);
+document.getElementById("soundBtn").addEventListener("click", toggleSound);
+document.getElementById("cardOnline").addEventListener("click", openOnlineMatch);
+document.getElementById("cardFriend").addEventListener("click", openFriendModal);
+document.getElementById("cardPractice").addEventListener("click", openPracticeModal);
+document.getElementById("cardOpenToggle").addEventListener("click", toggleOpenToPlay);
+document.getElementById("claimBonusBtn").addEventListener("click", claimDailyBonus);
+document.getElementById("btnRestart").addEventListener("click", restartCurrentMatch);
+document.getElementById("btnHint").addEventListener("click", hintMove);
+document.getElementById("btnExit").addEventListener("click", () => exitGame(true));
+
+document.querySelectorAll(".bg-dot-btn").forEach(btn => {
+  btn.addEventListener("click", () => setBgTheme(btn.dataset.theme));
+});
+
+document.querySelectorAll(".nav-tab").forEach(tab => {
+  tab.addEventListener("click", () => switchTab(tab.dataset.tab));
+});
+
+document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+  if (e.target.id === "modalBackdrop" && !net.roomCode && !net.inLobby) closeModal();
+});
+
+window.closeModal = closeModal;
+window.switchTab = switchTab;
+window.selectOrBuySkin = selectOrBuySkin;
+window.createOnlineFriendRoom = createOnlineFriendRoom;
+window.shareRoomLink = shareRoomLink;
+window.copyRoomLink = copyRoomLink;
+window.cancelOnlineRoom = cancelOnlineRoom;
+window.cancelSearch = cancelSearch;
+window.disconnectNetwork = disconnectNetwork;
+window.startMatch = startMatch;
+window.restartCurrentMatch = restartCurrentMatch;
+window.exitGame = exitGame;
+
+// Do'st havolasi bilan kirilganini tekshirish
 (function checkRoomInvite() {
   try {
     const params = new URLSearchParams(window.location.search);
