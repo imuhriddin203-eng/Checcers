@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#060913" />
   <title>Shashka Online — iOS 27 Liquid Glass</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="./style.css?v=3" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 </head>
 <body>
 
@@ -22,7 +21,7 @@
   <div class="app-shell">
     <!-- Yuqori Panel -->
     <header class="top-bar">
-      <button class="pill-btn liquid-glass pressable" id="topBackBtn" onclick="handleTopBack()">
+      <button type="button" class="pill-btn liquid-glass pressable" id="topBackBtn">
         <span>✕</span>
         <span id="topBackLabel">Close</span>
       </button>
@@ -32,7 +31,7 @@
           <span class="ping-dot"></span>
           <span id="pingValue">28 ms</span>
         </div>
-        <button class="pill-btn liquid-glass pressable" onclick="toggleSound()" id="soundBtn" title="Ovoz">🔊</button>
+        <button type="button" class="pill-btn liquid-glass pressable" id="soundBtn" title="Ovoz">🔊</button>
       </div>
     </header>
 
@@ -74,7 +73,7 @@
         </div>
 
         <!-- Onlayn Raqib Topish -->
-        <div class="hero-card liquid-glass pressable" onclick="openOnlineMatch()">
+        <div class="hero-card liquid-glass pressable" id="cardOnline" role="button" tabindex="0">
           <div class="icon-box">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
@@ -91,8 +90,8 @@
           <div class="chevron">›</div>
         </div>
 
-        <!-- Do'st Bilan O'ynash (Real-time Multiplayer) -->
-        <div class="menu-card liquid-glass pressable" onclick="openFriendModal()">
+        <!-- Do'st Bilan O'ynash -->
+        <div class="menu-card liquid-glass pressable" id="cardFriend" role="button" tabindex="0">
           <div class="icon-box">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
@@ -109,7 +108,7 @@
         </div>
 
         <!-- Mashq (Dvijok bilan) -->
-        <div class="menu-card liquid-glass pressable" onclick="openPracticeModal()">
+        <div class="menu-card liquid-glass pressable" id="cardPractice" role="button" tabindex="0">
           <div class="icon-box">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/>
@@ -124,7 +123,7 @@
         </div>
 
         <!-- O'yinga Ochiqman -->
-        <div class="menu-card liquid-glass" onclick="toggleOpenToPlay()">
+        <div class="menu-card liquid-glass pressable" id="cardOpenToggle" role="button" tabindex="0">
           <div class="icon-box">
             <span style="width:12px;height:12px;border-radius:50%;background:#a78bfa;box-shadow:0 0 12px #a78bfa;"></span>
           </div>
@@ -141,9 +140,9 @@
         <div class="bg-switcher liquid-glass">
           <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Orqa fon nuri</span>
           <div class="bg-dots">
-            <button class="bg-dot-btn active" data-theme="aurora" onclick="setBgTheme('aurora')">Aurora</button>
-            <button class="bg-dot-btn" data-theme="ocean" onclick="setBgTheme('ocean')">Okean</button>
-            <button class="bg-dot-btn" data-theme="cosmos" onclick="setBgTheme('cosmos')">Kosmos</button>
+            <button type="button" class="bg-dot-btn active" data-theme="aurora">Aurora</button>
+            <button type="button" class="bg-dot-btn" data-theme="ocean">Okean</button>
+            <button type="button" class="bg-dot-btn" data-theme="cosmos">Kosmos</button>
           </div>
         </div>
       </section>
@@ -166,7 +165,7 @@
         <div class="profile-card liquid-glass" style="text-align:center;">
           <div style="font-size:13px;color:var(--text-secondary);margin-bottom:4px;">Joriy balansingiz</div>
           <div style="font-size:34px;font-weight:800;margin-bottom:14px;">⭐ <span id="balansBig">0</span></div>
-          <button class="primary-btn" style="width:100%;" id="claimBonusBtn" onclick="claimDailyBonus()">🎁 Kunlik +25 bonus olish</button>
+          <button type="button" class="primary-btn" style="width:100%;" id="claimBonusBtn">🎁 Kunlik +25 bonus olish</button>
         </div>
 
         <div class="rank-row liquid-glass">
@@ -213,22 +212,22 @@
       </div>
 
       <div class="game-controls">
-        <button class="ctrl-btn liquid-glass pressable" onclick="restartCurrentMatch()">🔄 Qayta</button>
-        <button class="ctrl-btn liquid-glass pressable" onclick="hintMove()">💡 Yordam</button>
-        <button class="ctrl-btn liquid-glass pressable" style="color:#fb7185;" onclick="exitGame(true)">🏳️ Chiqish</button>
+        <button type="button" class="ctrl-btn liquid-glass pressable" id="btnRestart">🔄 Qayta</button>
+        <button type="button" class="ctrl-btn liquid-glass pressable" id="btnHint">💡 Yordam</button>
+        <button type="button" class="ctrl-btn liquid-glass pressable" style="color:#fb7185;" id="btnExit">🏳️ Chiqish</button>
       </div>
     </section>
 
     <!-- Pastki Suzuvchi Navigatsiya -->
     <nav class="bottom-dock" id="bottomDock">
-      <div class="nav-tab active" data-tab="game" onclick="switchTab('game')">
+      <div class="nav-tab active" data-tab="game" role="button" tabindex="0">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
           <circle cx="12" cy="12" r="9"/>
           <circle cx="12" cy="12" r="3"/>
         </svg>
         <span>Game</span>
       </div>
-      <div class="nav-tab" data-tab="top" onclick="switchTab('top')">
+      <div class="nav-tab" data-tab="top" role="button" tabindex="0">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
           <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
           <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
@@ -239,7 +238,7 @@
         </svg>
         <span>TOP</span>
       </div>
-      <div class="nav-tab" data-tab="skin" onclick="switchTab('skin')">
+      <div class="nav-tab" data-tab="skin" role="button" tabindex="0">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
           <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
           <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
@@ -249,10 +248,11 @@
         </svg>
         <span>Skin</span>
       </div>
-      <div class="nav-tab" data-tab="balans" onclick="switchTab('balans')">
+      <div class="nav-tab" data-tab="balans" role="button" tabindex="0">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
           <rect x="2" y="5" width="20" height="14" rx="3"/>
-          <path d="M16 12h.01"/>
+          <line x1="2" y1="10" x2="22" y2="10"/>
+          <circle cx="16.5" cy="14.5" r="1.2" fill="currentColor"/>
         </svg>
         <span>Balans</span>
       </div>
@@ -260,10 +260,10 @@
   </div>
 
   <!-- Modal Oyna -->
-  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModalOnBg(event)">
+  <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal-box liquid-glass" id="modalContent"></div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
